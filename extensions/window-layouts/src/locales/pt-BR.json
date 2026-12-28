@@ -1,6 +1,7 @@
 {
   "title": "Gerenciamento de Janelas",
   "maximize": "Maximizar",
+  "fill_screen": "Preencher Tela",
   "left_half": "Metade Esquerda",
   "right_half": "Metade Direita",
   "top_half": "Metade Superior",

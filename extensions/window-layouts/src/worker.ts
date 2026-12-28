@@ -42,6 +42,7 @@ const PRESET_AND_DISPLAY_COMMANDS = new Set([
   'last-fourth',
   'center',
   'almost-maximize',
+  'fill-screen',
   'maximize',
   'previous-display',
   'next-display',

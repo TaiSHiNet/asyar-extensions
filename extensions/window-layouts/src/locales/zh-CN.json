@@ -1,6 +1,7 @@
 {
   "title": "窗口管理",
   "maximize": "最大化",
+  "fill_screen": "填满屏幕",
   "left_half": "左半屏",
   "right_half": "右半屏",
   "top_half": "上半屏",

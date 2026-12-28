@@ -165,6 +165,13 @@
       "mode": "background"
     },
     {
+      "id": "fill-screen",
+      "name": "Fill Screen",
+      "description": "Fill the visible screen area (keeps menu bar and dock)",
+      "trigger": "fill-screen",
+      "mode": "background"
+    },
+    {
       "id": "maximize",
       "name": "Maximize",
       "description": "Fill the entire screen (fullscreen)",

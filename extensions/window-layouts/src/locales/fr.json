@@ -1,6 +1,7 @@
 {
   "title": "Gestion des fenêtres",
   "maximize": "Agrandir",
+  "fill_screen": "Remplir l'écran",
   "left_half": "Moitié gauche",
   "right_half": "Moitié droite",
   "top_half": "Moitié haute",

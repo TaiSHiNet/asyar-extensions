@@ -1,6 +1,7 @@
 {
   "title": "Window Management",
   "maximize": "Maximize",
+  "fill_screen": "Fill Screen",
   "left_half": "Left Half",
   "right_half": "Right Half",
   "top_half": "Top Half",
