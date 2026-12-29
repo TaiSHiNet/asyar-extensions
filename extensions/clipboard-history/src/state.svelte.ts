@@ -325,6 +325,30 @@ export class ClipboardViewStateClass {
     }
   }
 
+  /**
+   * The item with its content, for acting on it. Copying or pasting an item
+   * makes the host store it again under a new id, so a row from a list loaded
+   * before that points at nothing: reload the list and use the row that
+   * replaced it.
+   */
+  async resolveFullItem(item: ClipboardHistoryItem): Promise<ClipboardHistoryItem | null> {
+    if (item.content) return item;
+    const full = await this.fetchFullItem(item.id);
+    if (full) return full;
+
+    const wasSelected = this.selectedItemId === item.id;
+    await this.refreshHistory();
+    const replacement = [...this.favorites, ...this.recent].find(
+      (candidate) =>
+        candidate.id !== item.id &&
+        candidate.type === item.type &&
+        candidate.preview === item.preview,
+    );
+    if (!replacement) return null;
+    if (wasSelected) this.selectedItemId = replacement.id;
+    return replacement.content ? replacement : this.fetchFullItem(replacement.id);
+  }
+
   async clearNonFavorites(): Promise<boolean> {
     if (!this.clipboardService) return false;
     try {
@@ -442,7 +466,7 @@ export class ClipboardViewStateClass {
     if (!item || !this.clipboardService) return;
 
     try {
-      const source = item.content ? item : await this.fetchFullItem(item.id);
+      const source = await this.resolveFullItem(item);
       if (!source) return;
       const plainText = await this.getPlainText(source);
       await this.clipboardService.pasteItem({
@@ -568,7 +592,7 @@ export class ClipboardViewStateClass {
     }
 
     try {
-      const payload = item.content ? item : await this.fetchFullItem(item.id);
+      const payload = await this.resolveFullItem(item);
       if (payload) {
         await this.clipboardService.pasteItem(toPlainItem(payload));
       }
@@ -586,13 +610,20 @@ export class ClipboardViewStateClass {
   async copyItem(item: ClipboardHistoryItem): Promise<boolean> {
     if (!item?.id || !this.clipboardService) return false;
     try {
-      const payload = item.content ? item : await this.fetchFullItem(item.id);
+      const payload = await this.resolveFullItem(item);
       if (!payload) return false;
       await this.clipboardService.writeToClipboard(toPlainItem(payload));
-      // Close the launcher here: the confirmation would close it too, but it is optional.
-      await this.clipboardService.hideWindow();
       if (this.#preference('showCopyConfirmation') !== false) {
+        // The confirmation closes the launcher itself.
         await this.feedbackService?.showHUD('Copied to Clipboard');
+      } else {
+        // Best effort: hosts that do not allow extensions to hide the launcher
+        // reject this call, and the copy has already succeeded.
+        try {
+          await this.clipboardService.hideWindow();
+        } catch (error) {
+          this.logService?.debug(`Could not hide the launcher after copying: ${error}`);
+        }
       }
       return true;
     } catch (error) {

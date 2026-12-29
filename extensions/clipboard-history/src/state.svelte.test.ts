@@ -291,12 +291,12 @@ describe('ClipboardViewStateClass', () => {
     });
 
     describe('copy', () => {
-      it('closes the launcher and shows the confirmation when the checkbox is on', async () => {
+      it('shows the confirmation, which closes the launcher, when the checkbox is on', async () => {
         preferenceValues = { defaultAction: 'copy', showCopyConfirmation: true };
         selectSingle();
         await state.runDefaultAction();
         expectCopied('s-1');
-        expect(mockClipboard.hideWindow).toHaveBeenCalledTimes(1);
+        expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
         expect(mockFeedback.showHUD).toHaveBeenCalledTimes(1);
         expect(mockFeedback.showHUD).toHaveBeenCalledWith('Copied to Clipboard');
         expect(mockFeedback.report).not.toHaveBeenCalled();
@@ -306,7 +306,7 @@ describe('ClipboardViewStateClass', () => {
         preferenceValues = {};
         selectSingle();
         await state.runAlternateAction();
-        expect(mockClipboard.hideWindow).toHaveBeenCalledTimes(1);
+        expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
         expect(mockFeedback.showHUD).toHaveBeenCalledWith('Copied to Clipboard');
       });
 
@@ -329,6 +329,15 @@ describe('ClipboardViewStateClass', () => {
         expect(mockFeedback.showHUD).not.toHaveBeenCalled();
       });
 
+      it('still counts as copied when the host refuses to close the launcher', async () => {
+        preferenceValues = { defaultAction: 'copy', showCopyConfirmation: false };
+        mockClipboard.hideWindow.mockRejectedValue(new Error('not a recognized extension API'));
+        selectSingle();
+        await state.runDefaultAction();
+        expectCopied('s-1');
+        expect(mockFeedback.report).not.toHaveBeenCalled();
+      });
+
       it('reports a failed copy even when the checkbox is off', async () => {
         preferenceValues = { defaultAction: 'copy', showCopyConfirmation: false };
         mockClipboard.writeToClipboard.mockRejectedValue(new Error('clipboard busy'));
@@ -349,6 +358,43 @@ describe('ClipboardViewStateClass', () => {
         expect(mockClipboard.writeToClipboard).toHaveBeenCalledWith(
           expect.objectContaining({ id: 's-1', content: 'full content' }),
         );
+      });
+    });
+
+    describe('a row left over from before the item was stored again', () => {
+      function staleRow(preview = 'same text'): ClipboardHistoryItem {
+        return { ...makeItem({ id: 'old', preview }), content: undefined };
+      }
+
+      function storeAgainAs(replacement: ClipboardHistoryItem) {
+        mockClipboard.listInitial.mockResolvedValue({
+          favorites: [],
+          recent: [{ ...replacement, content: undefined }],
+        });
+        mockClipboard.getItem.mockImplementation(async (id: string) =>
+          id === replacement.id ? replacement : null,
+        );
+      }
+
+      it.each(['copy', 'paste'])('reloads the list and runs %s on the new row', async (value) => {
+        preferenceValues = { defaultAction: value };
+        storeAgainAs(makeItem({ id: 'new', preview: 'same text', content: 'same text' }));
+        state.recent = [staleRow()];
+        state.setSelectedItem(0);
+        await state.runDefaultAction();
+        if (value === 'copy') expectCopied('new');
+        else expectPasted('new');
+        expect(state.selectedItemId).toBe('new');
+      });
+
+      it('does nothing when no reloaded row matches', async () => {
+        preferenceValues = { defaultAction: 'copy' };
+        storeAgainAs(makeItem({ id: 'other', preview: 'different', content: 'different' }));
+        state.recent = [staleRow()];
+        state.setSelectedItem(0);
+        await state.runDefaultAction();
+        expect(mockClipboard.writeToClipboard).not.toHaveBeenCalled();
+        expect(mockFeedback.showHUD).not.toHaveBeenCalled();
       });
     });
 
