@@ -617,13 +617,7 @@ export class ClipboardViewStateClass {
         // The confirmation closes the launcher itself.
         await this.feedbackService?.showHUD('Copied to Clipboard');
       } else {
-        // Best effort: hosts that do not allow extensions to hide the launcher
-        // reject this call, and the copy has already succeeded.
-        try {
-          await this.clipboardService.hideWindow();
-        } catch (error) {
-          this.logService?.debug(`Could not hide the launcher after copying: ${error}`);
-        }
+        this.#context?.hideLauncher();
       }
       return true;
     } catch (error) {

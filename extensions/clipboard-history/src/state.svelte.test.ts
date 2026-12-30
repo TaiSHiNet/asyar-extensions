@@ -33,7 +33,6 @@ type ClipboardMethod = Extract<
   | 'pasteItem'
   | 'pasteMerged'
   | 'writeToClipboard'
-  | 'hideWindow'
   | 'toggleItemFavorite'
   | 'deleteItem'
   | 'clearNonFavorites'
@@ -49,6 +48,7 @@ describe('ClipboardViewStateClass', () => {
   let mockOpener: Record<string, Mock>;
   let mockScreen: Record<string, Mock>;
   let preferenceValues: Record<string, unknown>;
+  let hideLauncher: Mock;
 
   beforeEach(() => {
     state = new ClipboardViewStateClass();
@@ -61,7 +61,6 @@ describe('ClipboardViewStateClass', () => {
       pasteItem: vi.fn().mockResolvedValue(undefined),
       pasteMerged: vi.fn().mockResolvedValue({ pasted: true, skippedCount: 0 }),
       writeToClipboard: vi.fn().mockResolvedValue(undefined),
-      hideWindow: vi.fn().mockResolvedValue(undefined),
       toggleItemFavorite: vi.fn().mockResolvedValue(true),
       deleteItem: vi.fn().mockResolvedValue(true),
       clearNonFavorites: vi.fn().mockResolvedValue(true),
@@ -83,7 +82,9 @@ describe('ClipboardViewStateClass', () => {
     };
 
     preferenceValues = {};
+    hideLauncher = vi.fn();
     state.initializeServices({
+      hideLauncher,
       // The SDK replaces the snapshot object on every change, so expose it
       // through a getter instead of handing over one fixed object.
       preferences: {
@@ -287,7 +288,7 @@ describe('ClipboardViewStateClass', () => {
       await state.runAlternateAction();
       expect(mockClipboard.pasteItem).not.toHaveBeenCalled();
       expect(mockClipboard.writeToClipboard).not.toHaveBeenCalled();
-      expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
+      expect(hideLauncher).not.toHaveBeenCalled();
     });
 
     describe('copy', () => {
@@ -296,7 +297,7 @@ describe('ClipboardViewStateClass', () => {
         selectSingle();
         await state.runDefaultAction();
         expectCopied('s-1');
-        expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
+        expect(hideLauncher).not.toHaveBeenCalled();
         expect(mockFeedback.showHUD).toHaveBeenCalledTimes(1);
         expect(mockFeedback.showHUD).toHaveBeenCalledWith('Copied to Clipboard');
         expect(mockFeedback.report).not.toHaveBeenCalled();
@@ -306,7 +307,7 @@ describe('ClipboardViewStateClass', () => {
         preferenceValues = {};
         selectSingle();
         await state.runAlternateAction();
-        expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
+        expect(hideLauncher).not.toHaveBeenCalled();
         expect(mockFeedback.showHUD).toHaveBeenCalledWith('Copied to Clipboard');
       });
 
@@ -315,7 +316,7 @@ describe('ClipboardViewStateClass', () => {
         selectSingle();
         await state.runDefaultAction();
         expectCopied('s-1');
-        expect(mockClipboard.hideWindow).toHaveBeenCalledTimes(1);
+        expect(hideLauncher).toHaveBeenCalledTimes(1);
         expect(mockFeedback.showHUD).not.toHaveBeenCalled();
         expect(mockFeedback.report).not.toHaveBeenCalled();
       });
@@ -325,17 +326,8 @@ describe('ClipboardViewStateClass', () => {
         selectSingle();
         await state.runAlternateAction();
         expectCopied('s-1');
-        expect(mockClipboard.hideWindow).toHaveBeenCalledTimes(1);
+        expect(hideLauncher).toHaveBeenCalledTimes(1);
         expect(mockFeedback.showHUD).not.toHaveBeenCalled();
-      });
-
-      it('still counts as copied when the host refuses to close the launcher', async () => {
-        preferenceValues = { defaultAction: 'copy', showCopyConfirmation: false };
-        mockClipboard.hideWindow.mockRejectedValue(new Error('not a recognized extension API'));
-        selectSingle();
-        await state.runDefaultAction();
-        expectCopied('s-1');
-        expect(mockFeedback.report).not.toHaveBeenCalled();
       });
 
       it('reports a failed copy even when the checkbox is off', async () => {
@@ -347,7 +339,7 @@ describe('ClipboardViewStateClass', () => {
           expect.objectContaining({ kind: 'clipboard/copy-failed', severity: 'error' }),
         );
         expect(mockFeedback.showHUD).not.toHaveBeenCalled();
-        expect(mockClipboard.hideWindow).not.toHaveBeenCalled();
+        expect(hideLauncher).not.toHaveBeenCalled();
       });
 
       it('copies the full item when the list row has no content loaded', async () => {
